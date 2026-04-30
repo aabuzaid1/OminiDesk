@@ -220,9 +220,7 @@ const saveSessionCreds = async (
 ) => {
   try {
     await whatsapp.update({
-      session: JSON.stringify(creds, BufferJSON.replacer),
-      status: "CONNECTED",
-      qrcode: ""
+      session: JSON.stringify(creds, BufferJSON.replacer)
     });
 
     logger.debug({

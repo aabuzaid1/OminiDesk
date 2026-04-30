@@ -4,6 +4,7 @@ import Ticket from "../../models/Ticket";
 import { whatsappProvider, ProviderMessage } from "../../providers/WhatsApp";
 
 import formatBody from "../../helpers/Mustache";
+import CreateMessageService from "../MessageServices/CreateMessageService";
 
 interface Request {
   body: string;
@@ -35,8 +36,24 @@ const SendWhatsAppMessage = async ({
     );
 
     await ticket.update({ lastMessage: body });
+
+    const messageData = {
+      id: sentMessage.id,
+      ticketId: ticket.id,
+      contactId: undefined,
+      body: sentMessage.body,
+      fromMe: sentMessage.fromMe,
+      mediaType: sentMessage.type,
+      read: true,
+      quotedMsgId: quotedMsg?.id,
+      ack: sentMessage.ack
+    };
+
+    await CreateMessageService({ messageData });
+
     return sentMessage;
   } catch (err) {
+    console.error("Error sending message via wbot.sendMessage:", err);
     throw new AppError("ERR_SENDING_WAPP_MSG");
   }
 };

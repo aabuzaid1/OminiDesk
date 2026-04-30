@@ -16,7 +16,9 @@ import WppKey from "../models/WppKey";
 const dbConfig = require("../config/database");
 // import dbConfig from "../config/database";
 
-const sequelize = new Sequelize(dbConfig);
+const sequelize = process.env.DATABASE_URL
+  ? new Sequelize(process.env.DATABASE_URL, dbConfig)
+  : new Sequelize(dbConfig);
 
 const models = [
   User,

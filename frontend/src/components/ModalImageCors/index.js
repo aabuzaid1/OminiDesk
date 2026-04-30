@@ -23,6 +23,11 @@ const ModalImageCors = ({ imageUrl }) => {
 
 	useEffect(() => {
 		if (!imageUrl) return;
+		if (imageUrl.startsWith("http")) {
+			setBlobUrl(imageUrl);
+			setFetching(false);
+			return;
+		}
 		const fetchImage = async () => {
 			const { data, headers } = await api.get(imageUrl, {
 				responseType: "blob",

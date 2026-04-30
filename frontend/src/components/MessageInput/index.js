@@ -297,6 +297,19 @@ const MessageInput = ({ ticketStatus }) => {
     setMedias([]);
   };
 
+  const handleGenerateAIDraft = async () => {
+    setLoading(true);
+    try {
+      const { data } = await api.post(`/tickets/${ticketId}/ai-draft`);
+      if (data.draft) {
+        setInputMessage(data.draft);
+      }
+    } catch (err) {
+      toastError(err);
+    }
+    setLoading(false);
+  };
+
   const handleSendMessage = async () => {
     if (inputMessage.trim() === "") return;
     setLoading(true);
@@ -513,6 +526,15 @@ const MessageInput = ({ ticketStatus }) => {
                 <AttachFileIcon className={classes.sendMessageIcons} />
               </IconButton>
             </label>
+            <IconButton
+              aria-label="aiDraft"
+              component="span"
+              disabled={loading || recording || ticketStatus !== "open"}
+              onClick={handleGenerateAIDraft}
+              title="توليد رد ذكي"
+            >
+              <span style={{ fontSize: "1.2rem", color: "#60A5FA" }}>✨</span>
+            </IconButton>
             <FormControlLabel
               style={{ marginRight: 7, color: "gray" }}
               label={i18n.t("messagesInput.signMessage")}

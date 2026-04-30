@@ -36,10 +36,14 @@ class Message extends Model<Message> {
 
   @Column(DataType.STRING)
   get mediaUrl(): string | null {
-    if (this.getDataValue("mediaUrl")) {
+    const value = this.getDataValue("mediaUrl");
+    if (value) {
+      if (value.startsWith("http")) {
+        return value;
+      }
       return `${process.env.BACKEND_URL}:${
         process.env.PROXY_PORT
-      }/public/${this.getDataValue("mediaUrl")}`;
+      }/public/${value}`;
     }
     return null;
   }

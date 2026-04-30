@@ -70,6 +70,7 @@ const QueueModal = ({ open, onClose, queueId }) => {
 		name: "",
 		color: "",
 		greetingMessage: "",
+		promptDocument: "",
 	};
 
 	const [colorPickerModalOpen, setColorPickerModalOpen] = useState(false);
@@ -94,6 +95,7 @@ const QueueModal = ({ open, onClose, queueId }) => {
 				name: "",
 				color: "",
 				greetingMessage: "",
+				promptDocument: "",
 			});
 		};
 	}, [queueId, open]);
@@ -208,6 +210,23 @@ const QueueModal = ({ open, onClose, queueId }) => {
 										}
 										helperText={
 											touched.greetingMessage && errors.greetingMessage
+										}
+										variant="outlined"
+										margin="dense"
+									/>
+									<Field
+										as={TextField}
+										label="تعليمات الذكاء الاصطناعي (AI Prompt)"
+										type="promptDocument"
+										multiline
+										rows={5}
+										fullWidth
+										name="promptDocument"
+										error={
+											touched.promptDocument && Boolean(errors.promptDocument)
+										}
+										helperText={
+											touched.promptDocument && errors.promptDocument
 										}
 										variant="outlined"
 										margin="dense"

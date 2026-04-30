@@ -56,7 +56,8 @@ const UpdateTicketService = async ({
     });
   }
 
-  await ticket.reload();
+  // Fetch the ticket again to ensure all associations (like queue) are populated properly
+  const ticketToEmit = await ShowTicketService(ticket.id);
 
   const io = getIO();
 
@@ -72,10 +73,10 @@ const UpdateTicketService = async ({
     .to(ticketId.toString())
     .emit("ticket", {
       action: "update",
-      ticket
+      ticket: ticketToEmit
     });
 
-  return { ticket, oldStatus, oldUserId };
+  return { ticket: ticketToEmit, oldStatus, oldUserId };
 };
 
 export default UpdateTicketService;

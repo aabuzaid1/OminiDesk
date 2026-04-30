@@ -1,4 +1,8 @@
 import { Request, Response } from "express";
+import Message from "../models/Message";
+import Queue from "../models/Queue";
+import Whatsapp from "../models/Whatsapp";
+import { handleGeminiQuery } from "../services/WbotServices/GeminiService";
 import { getIO } from "../libs/socket";
 
 import CreateTicketService from "../services/TicketServices/CreateTicketService";
@@ -125,4 +129,63 @@ export const remove = async (
   });
 
   return res.status(200).json({ message: "ticket deleted" });
+};
+
+export const generateAIDraft = async (
+  req: Request,
+  res: Response
+): Promise<Response> => {
+  const { ticketId } = req.params;
+
+  const ticket = await ShowTicketService(ticketId);
+  
+  let promptDocument = "";
+
+  if (ticket.queueId) {
+    const queue = await Queue.findByPk(ticket.queueId);
+    if (queue && queue.promptDocument) {
+      promptDocument = queue.promptDocument;
+    }
+  }
+
+  let placeName = "الشركة";
+
+  if (!promptDocument) {
+    const whatsapp = await Whatsapp.findByPk(ticket.whatsappId);
+    if (whatsapp && whatsapp.promptDocument) {
+      promptDocument = whatsapp.promptDocument;
+      placeName = whatsapp.name;
+    }
+  }
+
+  if (!promptDocument) {
+    return res.status(400).json({ error: "لا يوجد تعليمات ذكاء اصطناعي (AI Prompt) مضافة لهذا القسم أو للرقم." });
+  }
+
+  // Get the last 5 messages to provide context
+  const messages = await Message.findAll({
+    where: { ticketId },
+    order: [["createdAt", "DESC"]],
+    limit: 5,
+  });
+
+  if (!messages || messages.length === 0) {
+    return res.status(400).json({ error: "No messages to reply to." });
+  }
+
+  // Reverse to chronological order
+  const chatContext = messages
+    .reverse()
+    .map((msg) => `${msg.fromMe ? "Support" : "Customer"}: ${msg.body}`)
+    .join("\n");
+
+  const prompt = `Chat Context:\n${chatContext}\n\nPlease generate a single message reply from "Support" to the "Customer" based strictly on the provided document. Return ONLY the text of the reply, nothing else. Do not include prefixes like "Support:".`;
+
+  const draft = await handleGeminiQuery(promptDocument, prompt, placeName);
+
+  if (!draft) {
+    return res.status(400).json({ error: "AI could not generate a reply based on the given description." });
+  }
+
+  return res.status(200).json({ draft });
 };

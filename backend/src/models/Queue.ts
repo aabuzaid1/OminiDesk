@@ -10,6 +10,7 @@ import {
   Unique,
   BelongsToMany
 } from "sequelize-typescript";
+import { DataTypes } from "sequelize";
 import User from "./User";
 import UserQueue from "./UserQueue";
 
@@ -35,6 +36,9 @@ class Queue extends Model<Queue> {
 
   @Column
   greetingMessage: string;
+
+  @Column(DataTypes.TEXT)
+  promptDocument: string;
 
   @CreatedAt
   createdAt: Date;

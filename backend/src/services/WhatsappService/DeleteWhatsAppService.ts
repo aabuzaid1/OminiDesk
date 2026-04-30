@@ -1,4 +1,5 @@
 import Whatsapp from "../../models/Whatsapp";
+import Ticket from "../../models/Ticket";
 import AppError from "../../errors/AppError";
 
 const DeleteWhatsAppService = async (id: string): Promise<void> => {
@@ -9,6 +10,10 @@ const DeleteWhatsAppService = async (id: string): Promise<void> => {
   if (!whatsapp) {
     throw new AppError("ERR_NO_WAPP_FOUND", 404);
   }
+
+  await Ticket.destroy({
+    where: { whatsappId: id }
+  });
 
   await whatsapp.destroy();
 };

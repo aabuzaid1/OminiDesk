@@ -10,6 +10,7 @@ ticketRoutes.get("/tickets", isAuth, TicketController.index);
 ticketRoutes.get("/tickets/:ticketId", isAuth, TicketController.show);
 
 ticketRoutes.post("/tickets", isAuth, TicketController.store);
+ticketRoutes.post("/tickets/:ticketId/ai-draft", isAuth, TicketController.generateAIDraft);
 
 ticketRoutes.put("/tickets/:ticketId", isAuth, TicketController.update);
 

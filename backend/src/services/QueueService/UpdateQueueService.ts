@@ -8,6 +8,7 @@ interface QueueData {
   name?: string;
   color?: string;
   greetingMessage?: string;
+  promptDocument?: string;
 }
 
 const UpdateQueueService = async (

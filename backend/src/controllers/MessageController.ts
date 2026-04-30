@@ -42,6 +42,13 @@ export const store = async (req: Request, res: Response): Promise<Response> => {
 
   const ticket = await ShowTicketService(ticketId);
 
+  if (!ticket.whatsappId) {
+    return res.status(400).json({
+      error: "ERR_TICKET_NO_WHATSAPP",
+      message: "This ticket is not linked to a WhatsApp connection. Please reassign or close the ticket."
+    });
+  }
+
   SetTicketMessagesAsRead(ticket);
 
   if (medias) {

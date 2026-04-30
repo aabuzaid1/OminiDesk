@@ -4,6 +4,7 @@ import Ticket from "../../models/Ticket";
 import { whatsappProvider, ProviderMessage } from "../../providers/WhatsApp";
 
 import formatBody from "../../helpers/Mustache";
+import CreateMessageService from "../MessageServices/CreateMessageService";
 
 interface Request {
   media: Express.Multer.File;
@@ -27,10 +28,12 @@ const SendWhatsAppMedia = async ({
       ? formatBody(body as string, ticket.contact)
       : undefined;
 
+    const filename = media.originalname || media.filename || "file";
+
     const mediaInput = {
-      filename: media.filename,
+      filename,
       mimetype: media.mimetype,
-      path: media.path
+      data: media.buffer
     };
 
     const mediaOptions = {
@@ -38,7 +41,7 @@ const SendWhatsAppMedia = async ({
       sendAudioAsVoice: true,
       sendMediaAsDocument:
         media.mimetype.startsWith("image/") &&
-        !/^.*\.(jpe?g|png|gif)?$/i.exec(media.filename)
+        !/^.*\.(jpe?g|png|gif)?$/i.exec(filename)
     };
 
     const sentMessage = await whatsappProvider.sendMedia(
@@ -48,9 +51,20 @@ const SendWhatsAppMedia = async ({
       mediaOptions
     );
 
-    await ticket.update({ lastMessage: body || media.filename });
+    await ticket.update({ lastMessage: body || filename });
 
-    fs.unlinkSync(media.path);
+    const messageData = {
+      id: sentMessage.id,
+      ticketId: ticket.id,
+      contactId: undefined,
+      body: sentMessage.body,
+      fromMe: sentMessage.fromMe,
+      mediaType: sentMessage.type,
+      read: true,
+      ack: sentMessage.ack
+    };
+
+    await CreateMessageService({ messageData });
 
     return sentMessage;
   } catch (err) {

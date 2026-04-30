@@ -11,6 +11,7 @@ import formatBody from "../helpers/Mustache";
 import Contact from "../models/Contact";
 import Ticket from "../models/Ticket";
 import Message from "../models/Message";
+import Queue from "../models/Queue";
 
 import CreateMessageService from "../services/MessageServices/CreateMessageService";
 import CreateOrUpdateContactService from "../services/ContactServices/CreateOrUpdateContactService";
@@ -82,6 +83,8 @@ const processLocationMessage = (
   return messagePayload;
 };
 
+import { uploadToSupabase } from "../services/SupabaseService";
+
 const saveMediaFile = async (mediaPayload: MediaPayload): Promise<string> => {
   const randomId = makeRandomId(5);
   const { filename: originalFilename } = mediaPayload;
@@ -97,17 +100,20 @@ const saveMediaFile = async (mediaPayload: MediaPayload): Promise<string> => {
   }
 
   try {
-    await writeFileAsync(
-      join(__dirname, "..", "..", "public", filename),
-      mediaPayload.data,
-      "base64"
+    const fileBuffer = Buffer.from(mediaPayload.data, "base64");
+    const publicUrl = await uploadToSupabase(
+      "whaticket-storage",
+      filename,
+      fileBuffer,
+      mediaPayload.mimetype
     );
+    return publicUrl;
   } catch (err) {
     Sentry.captureException(err);
     logger.error(err);
+    // fallback to filename if upload fails, though it won't load properly without local write
+    return filename;
   }
-
-  return filename;
 };
 
 const processVcardMessage = async (
@@ -207,7 +213,7 @@ const handleQueueLogic = async (
           logger.error("Error sending queue options message:", error);
         }
       },
-      3000,
+      500,
       ticket.id
     );
 
@@ -294,36 +300,14 @@ export const handleMessage = async (
 
     await processVcardMessage(processedMessage);
 
-    let geminiAnswered = false;
+    // --- Queue-based AI Auto-Reply ---
     if (
       !processedMessage.fromMe &&
-      !contextPayload.groupContact &&
-      whatsapp.useGemini &&
-      whatsapp.promptDocument
+      !contextPayload.groupContact
     ) {
-      const geminiResponse = await handleGeminiQuery(
-        whatsapp.promptDocument,
-        processedMessage.body
-      );
-      if (geminiResponse) {
-        geminiAnswered = true;
-        try {
-          await whatsappProvider.sendMessage(
-            contextPayload.whatsappId,
-            `${contactPayload.number}@c.us`,
-            geminiResponse
-          );
-        } catch (error) {
-          logger.error("Error sending Gemini response:", error);
-        }
-      }
-    }
-
-    if (!geminiAnswered) {
+      // First: handle queue selection if ticket has no queue yet
       if (
         !ticket.queue &&
-        !contextPayload.groupContact &&
-        !processedMessage.fromMe &&
         !ticket.userId &&
         whatsapp.queues.length >= 1
       ) {
@@ -333,6 +317,55 @@ export const handleMessage = async (
           ticket,
           contactPayload
         );
+
+        // Reload ticket to check if queue was just assigned
+        await ticket.reload();
+      }
+
+      // Now: check for AI prompt
+      let promptDocument = "";
+
+      if (ticket.queueId) {
+        const queue = await Queue.findByPk(ticket.queueId);
+        if (queue && queue.promptDocument) {
+          promptDocument = queue.promptDocument;
+        }
+      }
+
+      if (!promptDocument) {
+        if (whatsapp && whatsapp.useGemini && whatsapp.promptDocument) {
+          promptDocument = whatsapp.promptDocument;
+        }
+      }
+
+      // Only trigger auto-reply if there's a prompt document and the ticket is NOT assigned to a human agent
+      if (promptDocument && !ticket.userId) {
+        let placeName = whatsapp.name;
+        if (ticket.queueId) {
+          const queue = await Queue.findByPk(ticket.queueId);
+          if (queue) placeName = queue.name;
+        }
+
+        const geminiResponse = await handleGeminiQuery(
+          promptDocument,
+          processedMessage.body,
+          placeName
+        );
+
+        if (geminiResponse) {
+          // AI found an answer or generated a greeting → send it automatically
+          try {
+            await whatsappProvider.sendMessage(
+              contextPayload.whatsappId,
+              `${contactPayload.number}@c.us`,
+              geminiResponse
+            );
+          } catch (error) {
+            logger.error("Error sending Gemini response:", error);
+          }
+        }
+        // If AI could NOT answer (geminiResponse is null), we do NOT reply.
+        // The ticket remains pending and shows an unread counter, acting as a mark for the employee.
       }
     }
   } catch (err) {

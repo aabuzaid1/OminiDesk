@@ -1,7 +1,4 @@
-version: '3'
-
-networks:
-  whaticket:
+version: "3"
 
 services:
 
@@ -48,7 +45,7 @@ services:
 
   mysql:
     image: ${MYSQL_ENGINE:-mariadb}:${MYSQL_VERSION:-10.6}
-    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_bin    
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_bin
     volumes:
       - ./.docker/data/:/var/lib/mysql
     environment:

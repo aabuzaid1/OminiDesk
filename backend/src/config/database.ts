@@ -7,9 +7,18 @@ module.exports = {
   },
   dialect: process.env.DB_DIALECT || "mysql",
   timezone: "-03:00",
-  host: process.env.DB_HOST,
-  database: process.env.DB_NAME,
-  username: process.env.DB_USER,
-  password: process.env.DB_PASS,
-  logging: false
+  ...(process.env.DATABASE_URL ? {} : {
+    host: process.env.DB_HOST,
+    database: process.env.DB_NAME,
+    username: process.env.DB_USER,
+    password: process.env.DB_PASS,
+  }),
+  logging: false,
+  use_env_variable: process.env.DATABASE_URL ? "DATABASE_URL" : undefined,
+  dialectOptions: process.env.DB_DIALECT === "postgres" ? {
+    ssl: {
+      require: true,
+      rejectUnauthorized: false
+    }
+  } : {}
 };
